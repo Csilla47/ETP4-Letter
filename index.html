@@ -1,0 +1,202 @@
+
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Invitation Practice Game with Timer</title>
+<style>
+    body { font-family: Arial, sans-serif; background-color: #f0f8ff; text-align: center; margin: 0; padding: 20px; }
+    h1 { color: #2e8b57; }
+    .hidden { display: none; }
+    .mode-btn { padding: 15px 30px; margin: 10px; font-size: 18px; background-color: #4CAF50; color: white; border: none; border-radius: 8px; cursor: pointer; }
+    .zone { width: 40%; min-height: 200px; border: 2px dashed #2e8b57; border-radius: 10px; padding: 10px; background-color: #fff; margin: 10px auto; }
+    .card { display: inline-block; background-color: #ffebcd; margin: 5px; padding: 10px; border-radius: 8px; cursor: grab; }
+    .timer { font-size: 22px; color: #d9534f; margin-top: 10px; }
+    .question-box { background-color: #fff; border-radius: 10px; padding: 20px; margin: 20px auto; width: 60%; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+    .options button { display: block; width: 80%; margin: 10px auto; padding: 10px; font-size: 16px; border: none; border-radius: 5px; background-color: #87CEFA; cursor: pointer; }
+    .options button:hover { background-color: #4682B4; color: white; }
+    .score { font-size: 18px; margin-top: 20px; }
+    #next-btn, #reset-btn { margin-top: 20px; padding: 10px 20px; background-color: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Invitation Practice Game</h1>
+<div id='start-screen'>
+    <p>Choose a mode to start:</p>
+    <button class='mode-btn' onclick='startDragDrop()'>Drag-and-Drop Mode</button>
+    <button class='mode-btn' onclick='startQuiz()'>Quiz Mode</button>
+</div>
+<div id='dragdrop-screen' class='hidden'>
+    <h2>Drag-and-Drop Mode - Level <span id='dd-level'>1</span></h2>
+    <div class='timer'>Time left: <span id='timer'>60</span> seconds</div>
+    <div id='cards'></div>
+    <div class='zone' id='invitation'><h3>Invitation</h3></div>
+    <div class='zone' id='response'><h3>Response</h3></div>
+    <div class='score'>Score: <span id='dd-score'>0</span></div>
+    <button id='reset-btn' onclick='nextDragDropLevel()'>Next Level</button>
+</div>
+<div id='quiz-screen' class='hidden'>
+    <h2>Quiz Mode - Level <span id='quiz-level'>1</span></h2>
+    <div class='question-box'>
+        <h2 id='question'>Loading question...</h2>
+        <div class='options' id='options'></div>
+    </div>
+    <div class='score'>Score: <span id='quiz-score'>0</span></div>
+    <button id='next-btn' onclick='nextQuestion()'>Next Question</button>
+</div>
+<div id='end-screen' class='hidden'>
+    <h2>Game Over!</h2>
+    <p>Your total score: <span id='total-score'></span></p>
+    <button onclick='restartGame()'>Restart</button>
+</div>
+<script>
+    let ddLevel = 1, quizLevel = 1, ddScore = 0, quizScore = 0;
+    const maxLevels = 5;
+    let timerInterval;
+
+    const dragPhrases = [
+        "Would you like to come?", "Do you fancy coming along?", "Sounds great!", "Thanks for inviting me!", "Sorry, I can’t make it.", "Maybe next time.", "How about Saturday at 11?", "Let’s meet at the park.", "Bring your friends!", "Don’t forget to bring snacks!", "See you soon!", "Looking forward to it!"
+    ];
+
+    const quizQuestions = [
+        { question: "Which phrase is an invitation?", options: ["Would you like to come?", "Sorry, I can’t make it.", "Sounds great!"], answer: "Would you like to come?" },
+        { question: "Choose the best accepting response.", options: ["Sounds great!", "Sorry, I can’t make it.", "Maybe next time."], answer: "Sounds great!" },
+        { question: "Choose the best refusing response.", options: ["Thanks for inviting me!", "Sorry, I can’t make it.", "Would you like to come?"], answer: "Sorry, I can’t make it." },
+        { question: "Complete: Let’s meet at the ____.", options: ["park", "school", "bus"], answer: "park" },
+        { question: "Which phrase shows excitement?", options: ["Looking forward to it!", "Sorry, I can’t make it.", "Maybe next time."], answer: "Looking forward to it!" }
+    ];
+
+    function startDragDrop() {
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('dragdrop-screen').classList.remove('hidden');
+        loadDragDropCards();
+        startTimer();
+    }
+
+    function startQuiz() {
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+        loadQuestion();
+    }
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    function loadDragDropCards() {
+        const cardsDiv = document.getElementById('cards');
+        cardsDiv.innerHTML = '';
+        shuffle(dragPhrases);
+        dragPhrases.slice(0, 6 + ddLevel).forEach(text => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.textContent = text;
+            card.draggable = true;
+            card.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', text));
+            cardsDiv.appendChild(card);
+        });
+        document.getElementById('invitation').innerHTML = '<h3>Invitation</h3>';
+        document.getElementById('response').innerHTML = '<h3>Response</h3>';
+    }
+
+    document.querySelectorAll('.zone').forEach(zone => {
+        zone.addEventListener('dragover', e => e.preventDefault());
+        zone.addEventListener('drop', e => {
+            e.preventDefault();
+            const text = e.dataTransfer.getData('text/plain');
+            const p = document.createElement('p');
+            p.textContent = text;
+            e.target.appendChild(p);
+            if ((e.target.id === 'invitation' && text.includes('Would') || text.includes('How about')) ||
+                (e.target.id === 'response' && text.includes('Sorry') || text.includes('Sounds') || text.includes('Thanks'))) {
+                ddScore += 10;
+                document.getElementById('dd-score').textContent = ddScore;
+            }
+        });
+    });
+
+    function startTimer() {
+        let timeLeft = 60;
+        document.getElementById('timer').textContent = timeLeft;
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer').textContent = timeLeft;
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                nextDragDropLevel();
+            }
+        }, 1000);
+    }
+
+    function nextDragDropLevel() {
+        ddLevel++;
+        if (ddLevel <= maxLevels) {
+            document.getElementById('dd-level').textContent = ddLevel;
+            loadDragDropCards();
+            startTimer();
+        } else {
+            clearInterval(timerInterval);
+            endGame();
+        }
+    }
+
+    let currentQuestion = 0;
+    function loadQuestion() {
+        const q = quizQuestions[currentQuestion];
+        document.getElementById('question').textContent = q.question;
+        const optionsDiv = document.getElementById('options');
+        optionsDiv.innerHTML = '';
+        q.options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.textContent = opt;
+            btn.onclick = () => checkAnswer(opt);
+            optionsDiv.appendChild(btn);
+        });
+    }
+
+    function checkAnswer(selected) {
+        const correct = quizQuestions[currentQuestion].answer;
+        if (selected === correct) {
+            quizScore += 10;
+            alert('Correct!');
+        } else {
+            alert('Oops! The correct answer was: ' + correct);
+        }
+        document.getElementById('quiz-score').textContent = quizScore;
+    }
+
+    function nextQuestion() {
+        currentQuestion++;
+        if (currentQuestion < quizQuestions.length && quizLevel < maxLevels) {
+            loadQuestion();
+            quizLevel++;
+            document.getElementById('quiz-level').textContent = quizLevel;
+        } else {
+            endGame();
+        }
+    }
+
+    function endGame() {
+        document.getElementById('dragdrop-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('end-screen').classList.remove('hidden');
+        document.getElementById('total-score').textContent = ddScore + quizScore;
+    }
+
+    function restartGame() {
+        ddLevel = 1; quizLevel = 1; ddScore = 0; quizScore = 0; currentQuestion = 0;
+        document.getElementById('dd-score').textContent = ddScore;
+        document.getElementById('quiz-score').textContent = quizScore;
+        document.getElementById('dd-level').textContent = ddLevel;
+        document.getElementById('quiz-level').textContent = quizLevel;
+        document.getElementById('end-screen').classList.add('hidden');
+        document.getElementById('start-screen').classList.remove('hidden');
+    }
+</script>
+</body>
+</html>
